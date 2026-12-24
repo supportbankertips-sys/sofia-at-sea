@@ -1,7 +1,7 @@
 const menu=document.getElementById('menuToggle');const nav=document.getElementById('nav');menu.addEventListener('click',()=>nav.classList.toggle('open'));nav.querySelectorAll('a').forEach(a=>a.addEventListener('click',()=>nav.classList.remove('open')));document.getElementById('year').textContent=new Date().getFullYear();
 document.querySelectorAll('[data-position]').forEach(a=>a.addEventListener('click',()=>{document.getElementById('position').value=a.dataset.position;}));
 const form=document.getElementById('applicationForm');const status=document.getElementById('formStatus');const panel=document.getElementById('paymentPanel');let applicationRef='';let applicantEmail='';
-form.addEventListener('submit',async e=>{e.preventDefault();status.className='form-status';status.textContent='Submitting your application securely…';const data=Object.fromEntries(new FormData(form).entries());data.consent=form.elements.consent.checked;try{const response=await fetch('/api/applications',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});const result=await response.json();if(!response.ok)throw new Error(result.error||'Submission failed');applicationRef=result.reference;applicantEmail=data.email;status.className='form-status success';status.textContent=`Application received. Reference: ${applicationRef}.`;document.getElementById('paymentApplicationRef').textContent=applicationRef;panel.hidden=false;panel.scrollIntoView({behavior:'smooth',block:'start'});form.querySelector('button[type="submit"]').disabled=true;}catch(err){status.className='form-status error';status.textContent=err.message==='Failed to fetch'?'The application service is not available yet. Please try again later.':err.message;}});
+form.addEventListener('submit',async e=>{e.preventDefault();status.className='form-status';status.textContent='Submitting your application securely…';const data=Object.fromEntries(new FormData(form).entries());data.consent=form.elements.consent.checked;try{const response=await fetch('/api/applications',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});const result=await response.json();if(!response.ok)throw new Error(result.error||'Submission failed');applicationRef=result.reference;applicantEmail=data.email;localStorage.setItem(applicationKey,JSON.stringify({...data,reference:applicationRef,savedAt:new Date().toISOString()}));if(readLocal(profileKey)){downloadButton.disabled=false;document.getElementById('applicationDownloadHint').textContent=`Application ${applicationRef} · submitted ${new Date().toLocaleDateString()}`;}status.className='form-status success';status.textContent=`Application received. Reference: ${applicationRef}.`;document.getElementById('paymentApplicationRef').textContent=applicationRef;panel.hidden=false;panel.scrollIntoView({behavior:'smooth',block:'start'});form.querySelector('button[type="submit"]').disabled=true;}catch(err){status.className='form-status error';status.textContent=err.message==='Failed to fetch'?'The application service is not available yet. Please try again later.':err.message;}});
 const networkWrap=document.getElementById('cryptoNetworkWrap');document.querySelectorAll('input[name="paymentMethod"]').forEach(x=>x.addEventListener('change',()=>{networkWrap.hidden=document.querySelector('input[name="paymentMethod"]:checked').value!=='crypto';}));
 const payButton=document.getElementById('startPayment'),payStatus=document.getElementById('paymentStatus'),manual=document.getElementById('manualPayment');
 payButton.addEventListener('click',async()=>{const method=document.querySelector('input[name="paymentMethod"]:checked').value;const network=document.getElementById('cryptoNetwork').value;payButton.disabled=true;payStatus.className='form-status';payStatus.textContent='Creating your secure payment reference…';manual.hidden=true;try{const r=await fetch('/api/payments/create',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({reference:applicationRef,email:applicantEmail,method,network})});const j=await r.json();if(!r.ok)throw new Error(j.error||'Could not start payment');if(j.checkoutUrl){location.href=j.checkoutUrl;return;}if(j.instructions){renderManual(j);payStatus.className='form-status success';payStatus.textContent='Payment reference created. Follow the instructions below.';}else throw new Error('Payment instructions were not returned.');}catch(e){payStatus.className='form-status error';payStatus.textContent=e.message;}finally{payButton.disabled=false;}});
@@ -9,3 +9,41 @@ function renderManual(j){const x=j.instructions;manual.hidden=false;if(x.type===
 function proofForm(id){return `<label>Transaction hash / bank transfer confirmation<input id="proofHash" maxlength="180" placeholder="Enter transaction ID or bank reference" required></label><label>Sender name (optional)<input id="proofSender" maxlength="120" placeholder="Name on payment account"></label><button type="button" class="btn btn-navy" id="proofSubmit" data-order="${esc(id)}">Submit payment proof</button><p id="proofStatus" role="status"></p>`;}
 async function submitProof(e){const b=e.currentTarget;const out=document.getElementById('proofStatus');b.disabled=true;try{const r=await fetch('/api/payments/submit-proof',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({orderId:b.dataset.order,transactionHash:document.getElementById('proofHash').value,senderName:document.getElementById('proofSender').value})});const j=await r.json();if(!r.ok)throw new Error(j.error||'Could not submit proof');out.textContent=j.message;}catch(err){out.textContent=err.message;}finally{b.disabled=false;}}
 function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+
+// Candidate profile and downloadable application copy (browser-local starter experience).
+const registrationForm=document.getElementById('registrationForm');
+const accountDashboard=document.getElementById('accountDashboard');
+const accountHeading=document.getElementById('accountHeading');
+const registrationStatus=document.getElementById('registrationStatus');
+const downloadButton=document.getElementById('downloadApplication');
+const accountDetails=document.getElementById('accountDetails');
+const profileKey='sofiaAtSeaCandidateProfile';
+const applicationKey='sofiaAtSeaApplicationCopy';
+function readLocal(key){try{return JSON.parse(localStorage.getItem(key)||'null')}catch{return null}}
+function showProfile(profile){
+  if(!profile)return;
+  registrationForm.hidden=true;accountDashboard.hidden=false;accountHeading.textContent='Your account details';
+  accountDetails.innerHTML=[['Full name',profile.fullName],['Email address',profile.email],['Phone / WhatsApp',profile.phone],['Country',profile.country]].map(([k,v])=>`<div class="account-detail"><small>${esc(k)}</small><b>${esc(v)}</b></div>`).join('');
+  const application=readLocal(applicationKey);
+  downloadButton.disabled=!application;
+  document.getElementById('applicationDownloadHint').textContent=application?`Application ${application.reference} · submitted ${new Date(application.savedAt).toLocaleDateString()}`:'Your completed application copy will appear here after submission.';
+}
+const savedProfile=readLocal(profileKey);if(savedProfile)showProfile(savedProfile);
+registrationForm.addEventListener('submit',e=>{
+  e.preventDefault();const profile=Object.fromEntries(new FormData(registrationForm).entries());
+  profile.updatedAt=new Date().toISOString();localStorage.setItem(profileKey,JSON.stringify(profile));
+  registrationStatus.textContent='Your candidate profile has been saved on this device.';registrationStatus.className='form-status success';showProfile(profile);
+});
+document.getElementById('editProfile').addEventListener('click',()=>{
+  const p=readLocal(profileKey);if(!p)return;
+  Object.entries(p).forEach(([k,v])=>{if(registrationForm.elements[k])registrationForm.elements[k].value=v});
+  registrationForm.hidden=false;accountDashboard.hidden=true;accountHeading.textContent='Update your profile';
+});
+function downloadFilledApplication(){
+  const data=readLocal(applicationKey);if(!data)return;
+  const labels={firstName:'First name',lastName:'Last name',email:'Email address',phone:'Phone / WhatsApp',country:'Country of residence',position:'Preferred department / role',experience:'Relevant experience',availability:'Availability',message:'Additional message'};
+  const rows=Object.entries(labels).map(([key,label])=>`<tr><th>${esc(label)}</th><td>${esc(data[key]||'—').replace(/\n/g,'<br>')}</td></tr>`).join('');
+  const html=`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Application ${esc(data.reference)}</title><style>body{font:14px Arial,sans-serif;color:#183047;max-width:800px;margin:40px auto;padding:0 22px}h1{font-size:25px}small{color:#607586}table{width:100%;border-collapse:collapse;margin-top:25px}th,td{text-align:left;padding:13px;border-bottom:1px solid #dce4e8;vertical-align:top}th{width:32%;color:#607586}footer{margin-top:35px;color:#71818d;font-size:11px}</style><h1>SOFIA AT SEA · Candidate application</h1><p><b>Application reference:</b> ${esc(data.reference)}<br><b>Submitted:</b> ${esc(new Date(data.savedAt).toLocaleString())}</p><table>${rows}</table><footer>Candidate copy. This document is a record of the information submitted and is not an employment offer or placement confirmation.</footer></html>`;
+  const blob=new Blob([html],{type:'text/html;charset=utf-8'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=`Sofia-at-Sea-Application-${data.reference}.html`;document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
+}
+downloadButton.addEventListener('click',downloadFilledApplication);

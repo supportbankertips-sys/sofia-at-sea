@@ -74,3 +74,34 @@ Use `decision: "reject"` to reject a mismatched/unreceived payment. Never approv
 3. Server creates a fixed USD 500 payment order linked to that application.
 4. Hosted providers redirect to their checkout. Webhooks/verification update paid status.
 5. Bank and direct crypto transfers remain pending until staff independently verify them.
+
+
+## Candidate profile and application download UI
+
+The public site now includes a candidate registration/profile panel and an account-details view. After a successful application submission, the browser stores a candidate-readable copy and enables a download of the completed application as an HTML document that opens in a browser and can be printed or saved as PDF. The profile and downloadable copy in this starter UI are stored in the current browser's local storage only. They are not an authenticated account, are not synchronised across devices, and can be cleared with browser data. Do not present this local-only experience as secure account access. Before production, implement server-side registration and login, password hashing, verified email, authenticated application ownership, session expiry, CSRF/rate limiting, and a protected application-download endpoint; move application data out of local storage.
+
+
+## Candidate accounts and administration starter
+
+This package adds `/account.html` for candidate registration/login and `/admin.html` for a read-only administrator overview.
+
+### Account API
+- `POST /api/auth/register` — creates a candidate account and starts a session.
+- `POST /api/auth/login` — verifies a password and starts a session.
+- `GET /api/auth/me` — returns the signed-in candidate profile.
+- `POST /api/auth/logout` — revokes the current session.
+- `GET /api/candidate/dashboard` — returns applications and payments matching the signed-in account email.
+- `GET /api/admin/overview` — read-only metrics and recent applications, protected by `ADMIN_DASHBOARD_TOKEN`.
+
+Passwords are hashed using Node.js `scrypt`; session identifiers are random, stored hashed in MongoDB, and sent in Secure, HttpOnly, SameSite cookies. The account pages require HTTPS because cookies are marked Secure. Candidate applications must be submitted using the same email address as the account to appear in the dashboard.
+
+### Required setup before deployment
+1. Configure `MONGODB_URI`, `MONGODB_DB`, `APP_BASE_URL`, payment provider settings and a strong random `ADMIN_DASHBOARD_TOKEN`.
+2. Deploy to HTTPS on Vercel. Set all secrets in Vercel Environment Variables, never in frontend files.
+3. Create MongoDB indexes: unique `users.email`; unique `sessions.tokenHash`; TTL index on `sessions.expiresAt`.
+4. Add email verification, password reset, rate limiting, CAPTCHA/abuse controls, CSRF review, audit logging, backups, retention controls and security testing before public launch.
+5. Add authenticated ownership checks to any future application edit, document upload, status update and PDF endpoint. The current application intake and payment workflows remain as supplied; the account dashboard matches their records by email.
+6. The admin overview is read-only. Candidate review actions, vacancy CRUD, interview scheduling and status-change audit trails still need to be built and tested before calling this a complete recruitment management system.
+
+### Deployment and legal checks
+Payment gateways cannot be activated without merchant credentials, webhook setup and sandbox testing. Verify provider eligibility, fees, refund terms, data protection obligations and recruitment rules in every operating country. Do not imply that a payment guarantees a job, visa or placement. Do not collect recruitment or placement fees unless permitted by applicable law.
