@@ -1,6 +1,6 @@
 # Sofia at Sea — Multi-Gateway Candidate Portal
 
-Vercel + MongoDB candidate intake portal with a US$500 Training & Documentation Facilitation Package checkout flow. Payment amount is fixed server-side; the browser cannot change it.
+Vercel + MongoDB candidate intake portal with a US$500 CV Generation, Professional Design & Application Travel Documents Facilitation checkout flow. Payment amount is fixed server-side; the browser cannot change it.
 
 ## Included payment methods
 
