@@ -1,1 +1,4 @@
-
+const {db}=require('../_auth');module.exports=async(req,res)=>{res.setHeader('Cache-Control','no-store');if(req.method!=='GET')return res.status(405).json({error:'Method not allowed'});const expected=process.env.ADMIN_DASHBOARD_TOKEN||'',got=(req.headers.authorization||'').replace(/^Bearer\s+/i,'');if(!expected||got!==expected)return res.status(401).json({error:'Unauthorised'});try{
+const d=await db();const [totalCandidates,totalApplications,pendingApplications,paidPayments,recentApplications]=await Promise.all([
+d.collection('users').countDocuments({role:'candidate'}),d.collection('applications').countDocuments({}),d.collection('applications').countDocuments({status:{$in:['Received','Pending','Under review']}}),d.collection('payments').countDocuments({status:'Paid'}),d.collection('applications').find({},{projection:{_id:0,reference:1,firstName:1,lastName:1,email:1,position:1,status:1,createdAt:1}}).sort({createdAt:-1}).limit(30).toArray()]);
+return res.status(200).json({totalCandidates,totalApplications,pendingApplications,paidPayments,recentApplications});}catch(e){console.error(e);return res.status(500).json({error:'Could not load admin overview.'});}};
