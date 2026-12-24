@@ -1,0 +1,1 @@
+const {db,cookie,hash,clearSession}=require('../_auth');module.exports=async(req,res)=>{if(req.method!=='POST')return res.status(405).json({error:'Method not allowed'});try{const t=cookie(req,'sas_session');if(t)await(await db()).collection('sessions').deleteOne({tokenHash:hash(t)});}catch(e){}clearSession(res);return res.status(200).json({ok:true});};
